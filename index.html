@@ -1,0 +1,868 @@
+<html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学校 STEAM + 英语合作测算与排课负载分析</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3b82f6',
+            secondary: '#10b981',
+            accent: '#f59e0b',
+            danger: '#ef4444',
+            dark: '#1e293b',
+            light: '#f8fafc'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            card: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .card {
+        @apply bg-white rounded-lg shadow-card p-6 transition-all duration-300 hover:shadow-lg;
+      }
+      .btn {
+        @apply px-4 py-2 rounded-md font-medium transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2;
+      }
+      .btn-primary {
+        @apply bg-primary text-white hover:bg-blue-600 focus:ring-blue-500;
+      }
+      .btn-secondary {
+        @apply bg-secondary text-white hover:bg-green-600 focus:ring-green-500;
+      }
+      .input-field {
+        @apply w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent;
+      }
+      .label {
+        @apply block text-sm font-medium text-gray-700 mb-1;
+      }
+      .tab {
+        @apply px-4 py-2 font-medium rounded-t-lg transition-colors duration-300;
+      }
+      .tab-active {
+        @apply bg-white text-primary border-b-2 border-primary;
+      }
+      .tab-inactive {
+        @apply bg-gray-100 text-gray-600 hover:bg-gray-200;
+      }
+      .badge {
+        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+      }
+      .badge-success {
+        @apply bg-green-100 text-green-800;
+      }
+      .badge-warning {
+        @apply bg-yellow-100 text-yellow-800;
+      }
+      .badge-danger {
+        @apply bg-red-100 text-red-800;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- 头部 -->
+    <header class="mb-8 text-center">
+      <h1 class="text-3xl font-bold text-dark mb-2">STEAM + 英语合作项目测算与排课负载分析</h1>
+      <p class="text-gray-600">评估合作规模、收支情况及教师排课负载</p>
+    </header>
+
+    <!-- 主内容区 -->
+    <main>
+      <!-- 标签页导航 -->
+      <div class="flex border-b border-gray-200 mb-6">
+        <button id="tab1" class="tab tab-active" onclick="switchTab('tab1', 'module1')">
+          <i class="fa fa-calculator mr-2"></i>合作规模 &amp; 收支测算
+        </button>
+        <button id="tab2" class="tab tab-inactive" onclick="switchTab('tab2', 'module2')">
+          <i class="fa fa-calendar mr-2"></i>排课 &amp; 教师负载测算
+        </button>
+      </div>
+
+      <!-- 模块1：合作规模 & 收支测算 -->
+      <div id="module1" class="tab-content">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <!-- 学校信息 -->
+          <div class="card lg:col-span-1">
+            <h2 class="text-xl font-semibold text-dark mb-4">学校信息</h2>
+            <div class="space-y-4">
+              <div>
+                <label for="schoolName" class="label">学校名称</label>
+                <input type="text" id="schoolName" class="input-field" value="示例学校" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label class="label">班级数量计算方式</label>
+                <div class="flex space-x-4 mb-2">
+                  <label class="inline-flex items-center">
+                    <input type="radio" name="classCalcMethod" value="byGrade" class="form-radio text-primary" checked="" onchange="toggleClassInputMethod()">
+                    <span class="ml-2">按年级计算</span>
+                  </label>
+                  <label class="inline-flex items-center">
+                    <input type="radio" name="classCalcMethod" value="direct" class="form-radio text-primary" onchange="toggleClassInputMethod()">
+                    <span class="ml-2">直接输入</span>
+                  </label>
+                </div>
+              </div>
+              <div id="gradeInputGroup">
+                <div>
+                  <label for="gradeCount" class="label">年级数量</label>
+                  <input type="number" id="gradeCount" class="input-field" min="1" value="6" onchange="calculateModule1()">
+                </div>
+                <div>
+                  <label for="classesPerGrade" class="label">每年级班级数</label>
+                  <input type="number" id="classesPerGrade" class="input-field" min="1" value="4" onchange="calculateModule1()">
+                </div>
+              </div>
+              <div id="totalClassesInputGroup" class="hidden">
+                <label for="totalClasses" class="label">总班级数</label>
+                <input type="number" id="totalClasses" class="input-field" min="1" value="24" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="studentsPerClass" class="label">每班平均学生数</label>
+                <input type="number" id="studentsPerClass" class="input-field" min="1" value="30" onchange="calculateModule1()">
+              </div>
+            </div>
+          </div>
+
+          <!-- 收费结构 -->
+          <div class="card lg:col-span-1">
+            <h2 class="text-xl font-semibold text-dark mb-4">收费结构</h2>
+            <div class="space-y-4">
+              <div>
+                <label for="steamFeePerStudentPerYear" class="label">STEAM 费用（元/学生/年）</label>
+                <input type="number" id="steamFeePerStudentPerYear" class="input-field" min="0" value="2000" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="englishFeePerStudentPerYear" class="label">英语费用（元/学生/年）</label>
+                <input type="number" id="englishFeePerStudentPerYear" class="input-field" min="0" value="3000" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="materialFeeRate" class="label">材料费比例（如 0.1 表示 10%）</label>
+                <input type="number" id="materialFeeRate" class="input-field" min="0" max="1" step="0.01" value="0.1" onchange="calculateModule1()">
+              </div>
+            </div>
+          </div>
+
+          <!-- 成本结构 -->
+          <div class="card lg:col-span-1">
+            <h2 class="text-xl font-semibold text-dark mb-4">成本结构</h2>
+            <div class="space-y-4">
+              <div>
+                <label for="teacherCount" class="label">老师数量</label>
+                <input type="number" id="teacherCount" class="input-field" min="1" value="8" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="teacherYearlyCost" class="label">每位老师年成本（元）</label>
+                <input type="number" id="teacherYearlyCost" class="input-field" min="0" value="80000" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="fixedCost" class="label">固定成本（元/年）</label>
+                <input type="number" id="fixedCost" class="input-field" min="0" value="100000" onchange="calculateModule1()">
+              </div>
+              <div>
+                <label for="extraCostRate" class="label">管理/运营额外成本比例</label>
+                <input type="number" id="extraCostRate" class="input-field" min="0" max="1" step="0.01" value="0.15" onchange="calculateModule1()">
+              </div>
+            </div>
+            <div class="mt-6">
+              <button id="recalculateBtn" class="btn btn-primary w-full" onclick="calculateModule1()">
+                <i class="fa fa-refresh mr-2"></i>重新计算
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结果展示 -->
+        <div class="mb-8">
+          <h2 class="text-xl font-semibold text-dark mb-4">计算结果</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- 基本信息卡片 -->
+            <div class="card">
+              <h3 class="text-lg font-medium text-dark mb-3">基本信息</h3>
+              <div class="space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-600">学校名称：</span>
+                  <span id="resultSchoolName" class="font-medium">示例学校</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">计划班级数：</span>
+                  <span id="resultTotalClasses" class="font-medium">24</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">总学生数：</span>
+                  <span id="resultTotalStudents" class="font-medium">720</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 收入卡片 -->
+            <div class="card">
+              <h3 class="text-lg font-medium text-dark mb-3">收入</h3>
+              <div class="space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-600">每位学生基础费用：</span>
+                  <span id="resultBaseFeePerStudent" class="font-medium">5,000 元</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">总收入：</span>
+                  <span id="resultTotalRevenue" class="font-medium text-green-600">3,600,000 元</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 成本卡片 -->
+            <div class="card">
+              <h3 class="text-lg font-medium text-dark mb-3">成本</h3>
+              <div class="space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-600">教师成本：</span>
+                  <span id="resultTeacherCost" class="font-medium">640,000 元</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">固定成本：</span>
+                  <span id="resultFixedCost" class="font-medium">100,000 元</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">材料成本：</span>
+                  <span id="resultMaterialCost" class="font-medium">360,000 元</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">管理/运营成本：</span>
+                  <span id="resultExtraCost" class="font-medium">540,000 元</span>
+                </div>
+                <div class="flex justify-between border-t border-gray-200 pt-2 mt-2">
+                  <span class="text-gray-600 font-medium">总成本：</span>
+                  <span id="resultTotalCost" class="font-medium text-red-600">1,640,000 元</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 利润卡片 -->
+            <div class="card">
+              <h3 class="text-lg font-medium text-dark mb-3">利润</h3>
+              <div class="space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-600">利润：</span>
+                  <span id="resultProfit" class="font-medium text-green-600">1,960,000 元</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">利润率：</span>
+                  <span id="resultProfitMargin" class="font-medium text-green-600">54.44%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 盈亏平衡卡片 -->
+            <div class="card">
+              <h3 class="text-lg font-medium text-dark mb-3">盈亏平衡</h3>
+              <div class="space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-600">盈亏平衡学生数：</span>
+                  <span id="resultBreakEvenStudents" class="font-medium">328</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-600">盈亏平衡班级数：</span>
+                  <span id="resultBreakEvenClasses" class="font-medium">11</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 总结卡片 -->
+            <div class="card md:col-span-2 lg:col-span-1">
+              <h3 class="text-lg font-medium text-dark mb-3">总结</h3>
+              <p id="resultSummary" class="text-gray-700">
+                根据当前参数，至少需要 11 个班（328 名学生）才能打平成本；按计划的 24 个班执行，预计利润为 1,960,000 元，利润率约 54.44%。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 图表 -->
+        <div class="card mb-8">
+          <h2 class="text-xl font-semibold text-dark mb-4">班级数 vs 利润分析</h2>
+          <div class="h-80">
+            <canvas id="profitChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模块2：排课 & 教师负载测算 -->
+      <div id="module2" class="tab-content hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <!-- 排课参数设置 -->
+          <div class="card lg:col-span-1">
+            <h2 class="text-xl font-semibold text-dark mb-4">排课参数设置</h2>
+            <div class="space-y-4">
+              <div>
+                <label for="totalClassesModule2" class="label">总班级数</label>
+                <input type="number" id="totalClassesModule2" class="input-field" min="1" value="24" onchange="calculateModule2()">
+              </div>
+              <div>
+                <label for="steamLessonsPerClassPerWeek" class="label">每班每周 STEAM 课时</label>
+                <input type="number" id="steamLessonsPerClassPerWeek" class="input-field" min="0" value="1" onchange="calculateModule2()">
+              </div>
+              <div>
+                <label for="englishLessonsPerClassPerWeek" class="label">每班每周 英语课时</label>
+                <input type="number" id="englishLessonsPerClassPerWeek" class="input-field" min="0" value="3" onchange="calculateModule2()">
+              </div>
+              <div>
+                <label for="teacherCountModule2" class="label">老师总人数</label>
+                <input type="number" id="teacherCountModule2" class="input-field" min="1" value="8" onchange="calculateModule2()">
+              </div>
+              <div>
+                <label for="maxLessonsPerTeacherPerWeek" class="label">每位老师每周最大课时</label>
+                <input type="number" id="maxLessonsPerTeacherPerWeek" class="input-field" min="1" value="22" onchange="calculateModule2()">
+              </div>
+              <div>
+                <label for="maxLessonsPerTeacherPerDay" class="label">每位老师每天最大课时</label>
+                <input type="number" id="maxLessonsPerTeacherPerDay" class="input-field" min="1" value="4" onchange="calculateModule2()">
+              </div>
+            </div>
+            <div class="mt-6">
+              <button id="recalculateBtnModule2" class="btn btn-primary w-full" onclick="calculateModule2()">
+                <i class="fa fa-refresh mr-2"></i>重新计算
+              </button>
+            </div>
+          </div>
+
+          <!-- 排课结果 -->
+          <div class="card lg:col-span-2">
+            <h2 class="text-xl font-semibold text-dark mb-4">排课结果分析</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+              <!-- 课时需求卡片 -->
+              <div class="card bg-blue-50">
+                <h3 class="text-lg font-medium text-dark mb-3">课时需求</h3>
+                <div class="space-y-2">
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">每班每周总课时：</span>
+                    <span id="resultLessonsPerClassPerWeek" class="font-medium">4 节</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">全校每周总课时需求：</span>
+                    <span id="resultTotalLessonsPerWeek" class="font-medium">96 节</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">每日平均课时需求：</span>
+                    <span id="resultAvgLessonsPerDay" class="font-medium">19.2 节</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 教师能力卡片 -->
+              <div class="card bg-green-50">
+                <h3 class="text-lg font-medium text-dark mb-3">教师能力</h3>
+                <div class="space-y-2">
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">老师每周总课时能力：</span>
+                    <span id="resultTeacherCapacityPerWeek" class="font-medium">176 节</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">老师每日总课时能力：</span>
+                    <span id="resultTeacherCapacityPerDay" class="font-medium">32 节</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">老师课时使用率：</span>
+                    <span id="resultTeacherUsageRate" class="font-medium">54.55%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 承载能力卡片 -->
+              <div class="card bg-purple-50">
+                <h3 class="text-lg font-medium text-dark mb-3">承载能力</h3>
+                <div class="space-y-2">
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">按周课时计算最大班级数：</span>
+                    <span id="resultMaxClassesByWeek" class="font-medium">44 个</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">按日课时计算最大班级数：</span>
+                    <span id="resultMaxClassesByDay" class="font-medium">40 个</span>
+                  </div>
+                  <div class="flex justify-between border-t border-gray-200 pt-2 mt-2">
+                    <span class="text-gray-600 font-medium">最大可承载班级数：</span>
+                    <span id="resultMaxClasses" class="font-medium text-purple-600">40 个</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 所需教师卡片 -->
+              <div class="card bg-orange-50">
+                <h3 class="text-lg font-medium text-dark mb-3">所需教师</h3>
+                <div class="space-y-2">
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">按周课时计算所需教师：</span>
+                    <span id="resultRequiredTeachersByWeek" class="font-medium">5 位</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">按日课时计算所需教师：</span>
+                    <span id="resultRequiredTeachersByDay" class="font-medium">5 位</span>
+                  </div>
+                  <div class="flex justify-between border-t border-gray-200 pt-2 mt-2">
+                    <span class="text-gray-600 font-medium">当前班级规模下所需教师：</span>
+                    <span id="resultRequiredTeachers" class="font-medium text-orange-600">5 位</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 建议文本 -->
+            <div class="card bg-gray-50 border border-gray-200">
+              <h3 class="text-lg font-medium text-dark mb-3">排课建议</h3>
+              <p id="resultRecommendation" class="text-gray-700">
+                教师资源仍有余量，最多可支持 40 个班级。当前配置下，8 位教师足以应对 24 个班级的教学需求，教师课时使用率为 54.55%。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 图表 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <!-- 教师课时使用率图表 -->
+          <div class="card">
+            <h2 class="text-xl font-semibold text-dark mb-4">教师课时使用率</h2>
+            <div class="h-64">
+              <canvas id="usageRateChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 每日课时需求 vs 承载能力图表 -->
+          <div class="card">
+            <h2 class="text-xl font-semibold text-dark mb-4">每日课时需求 vs 承载能力</h2>
+            <div class="h-64">
+              <canvas id="dailyCapacityChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="mt-12 text-center text-gray-500 text-sm">
+      <p>© 2025 独立合作测算与排课负载分析系统</p>
+    </footer>
+  </div>
+
+  <!-- JavaScript -->
+  <script>
+    // 全局变量
+    let profitChart = null;
+    let usageRateChart = null;
+    let dailyCapacityChart = null;
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      // 初始化模块1计算
+      calculateModule1();
+      
+      // 初始化模块2计算
+      calculateModule2();
+    });
+
+    // 切换标签页
+    function switchTab(tabId, moduleId) {
+      // 更新标签样式
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.remove('tab-active');
+        tab.classList.add('tab-inactive');
+      });
+      document.getElementById(tabId).classList.remove('tab-inactive');
+      document.getElementById(tabId).classList.add('tab-active');
+      
+      // 显示对应内容
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.add('hidden');
+      });
+      document.getElementById(moduleId).classList.remove('hidden');
+      
+      // 重新渲染图表以确保正确显示
+      if (moduleId === 'module1' && profitChart) {
+        profitChart.resize();
+      } else if (moduleId === 'module2') {
+        if (usageRateChart) usageRateChart.resize();
+        if (dailyCapacityChart) dailyCapacityChart.resize();
+      }
+    }
+
+    // 切换班级输入方式
+    function toggleClassInputMethod() {
+      const byGradeMethod = document.querySelector('input[name="classCalcMethod"][value="byGrade"]').checked;
+      document.getElementById('gradeInputGroup').classList.toggle('hidden', !byGradeMethod);
+      document.getElementById('totalClassesInputGroup').classList.toggle('hidden', byGradeMethod);
+      calculateModule1();
+    }
+
+    // 模块1计算
+    function calculateModule1() {
+      // 获取输入值
+      const schoolName = document.getElementById('schoolName').value;
+      
+      // 获取班级数量计算方式
+      const byGradeMethod = document.querySelector('input[name="classCalcMethod"][value="byGrade"]').checked;
+      let totalClasses;
+      
+      if (byGradeMethod) {
+        const gradeCount = parseInt(document.getElementById('gradeCount').value) || 0;
+        const classesPerGrade = parseInt(document.getElementById('classesPerGrade').value) || 0;
+        totalClasses = gradeCount * classesPerGrade;
+      } else {
+        totalClasses = parseInt(document.getElementById('totalClasses').value) || 0;
+      }
+      
+      const studentsPerClass = parseInt(document.getElementById('studentsPerClass').value) || 0;
+      const steamFeePerStudentPerYear = parseFloat(document.getElementById('steamFeePerStudentPerYear').value) || 0;
+      const englishFeePerStudentPerYear = parseFloat(document.getElementById('englishFeePerStudentPerYear').value) || 0;
+      const materialFeeRate = parseFloat(document.getElementById('materialFeeRate').value) || 0;
+      const teacherCount = parseInt(document.getElementById('teacherCount').value) || 0;
+      const teacherYearlyCost = parseFloat(document.getElementById('teacherYearlyCost').value) || 0;
+      const fixedCost = parseFloat(document.getElementById('fixedCost').value) || 0;
+      const extraCostRate = parseFloat(document.getElementById('extraCostRate').value) || 0;
+      
+      // 计算班级与学生数量
+      const totalStudents = totalClasses * studentsPerClass;
+      
+      // 计算收入
+      const baseFeePerStudent = steamFeePerStudentPerYear + englishFeePerStudentPerYear;
+      const totalRevenue = totalStudents * baseFeePerStudent;
+      
+      // 计算成本
+      const teacherCost = teacherCount * teacherYearlyCost;
+      const materialCost = totalRevenue * materialFeeRate;
+      const extraCost = totalRevenue * extraCostRate;
+      const totalCost = teacherCost + fixedCost + materialCost + extraCost;
+      
+      // 计算利润
+      const profit = totalRevenue - totalCost;
+      const profitMargin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
+      
+      // 计算盈亏平衡
+      const breakEvenStudents = Math.ceil(totalCost / baseFeePerStudent);
+      const breakEvenClasses = Math.ceil(breakEvenStudents / studentsPerClass);
+      
+      // 更新结果显示
+      document.getElementById('resultSchoolName').textContent = schoolName;
+      document.getElementById('resultTotalClasses').textContent = totalClasses;
+      document.getElementById('resultTotalStudents').textContent = totalStudents;
+      document.getElementById('resultBaseFeePerStudent').textContent = formatCurrency(baseFeePerStudent) + ' 元';
+      document.getElementById('resultTotalRevenue').textContent = formatCurrency(totalRevenue) + ' 元';
+      document.getElementById('resultTeacherCost').textContent = formatCurrency(teacherCost) + ' 元';
+      document.getElementById('resultFixedCost').textContent = formatCurrency(fixedCost) + ' 元';
+      document.getElementById('resultMaterialCost').textContent = formatCurrency(materialCost) + ' 元';
+      document.getElementById('resultExtraCost').textContent = formatCurrency(extraCost) + ' 元';
+      document.getElementById('resultTotalCost').textContent = formatCurrency(totalCost) + ' 元';
+      document.getElementById('resultProfit').textContent = formatCurrency(profit) + ' 元';
+      document.getElementById('resultProfitMargin').textContent = profitMargin.toFixed(2) + '%';
+      document.getElementById('resultBreakEvenStudents').textContent = breakEvenStudents;
+      document.getElementById('resultBreakEvenClasses').textContent = breakEvenClasses;
+      
+      // 更新总结文本
+      const summaryText = `根据当前参数，至少需要 ${breakEvenClasses} 个班（${breakEvenStudents} 名学生）才能打平成本；按计划的 ${totalClasses} 个班执行，预计利润为 ${formatCurrency(profit)} 元，利润率约 ${profitMargin.toFixed(2)}%。`;
+      document.getElementById('resultSummary').textContent = summaryText;
+      
+      // 更新模块2的班级数
+      document.getElementById('totalClassesModule2').value = totalClasses;
+      
+      // 更新图表
+      updateProfitChart(totalClasses, breakEvenClasses, baseFeePerStudent, totalCost);
+      
+      // 触发模块2重新计算
+      calculateModule2();
+    }
+
+    // 更新利润图表
+    function updateProfitChart(totalClasses, breakEvenClasses, baseFeePerStudent, totalCost) {
+      const ctx = document.getElementById('profitChart').getContext('2d');
+      
+      // 计算图表数据
+      const maxClasses = Math.max(totalClasses, breakEvenClasses) * 1.5;
+      const classData = [];
+      const profitData = [];
+      const profitColors = [];
+      
+      for (let i = 1; i <= maxClasses; i++) {
+        classData.push(i);
+        const students = i * (parseInt(document.getElementById('studentsPerClass').value) || 30);
+        const revenue = students * baseFeePerStudent;
+        const profit = revenue - totalCost;
+        profitData.push(profit);
+        
+        // 根据盈亏平衡设置颜色
+        if (i < breakEvenClasses) {
+          profitColors.push('rgba(239, 68, 68, 0.7)'); // 红色（亏损）
+        } else if (i === breakEvenClasses) {
+          profitColors.push('rgba(245, 158, 11, 0.7)'); // 黄色（盈亏平衡点）
+        } else {
+          profitColors.push('rgba(16, 185, 129, 0.7)'); // 绿色（盈利）
+        }
+      }
+      
+      // 销毁旧图表
+      if (profitChart) {
+        profitChart.destroy();
+      }
+      
+      // 创建新图表
+      profitChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: classData,
+          datasets: [{
+            label: '利润',
+            data: profitData,
+            backgroundColor: profitColors,
+            borderColor: profitColors,
+            borderWidth: 2,
+            pointBackgroundColor: profitColors,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            fill: true,
+            tension: 0.1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: false,
+              title: {
+                display: true,
+                text: '利润（元）'
+              },
+              ticks: {
+                callback: function(value) {
+                  return formatCurrency(value);
+                }
+              }
+            },
+            x: {
+              title: {
+                display: true,
+                text: '班级数量'
+              }
+            }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `班级数: ${context.parsed.x}, 利润: ${formatCurrency(context.parsed.y)} 元`;
+                }
+              }
+            },
+            annotation: {
+              annotations: {
+                line1: {
+                  type: 'line',
+                  xMin: breakEvenClasses,
+                  xMax: breakEvenClasses,
+                  borderColor: 'rgba(245, 158, 11, 1)',
+                  borderWidth: 2,
+                  borderDash: [5, 5],
+                  label: {
+                    content: '盈亏平衡点',
+                    enabled: true,
+                    position: 'top'
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 模块2计算
+    function calculateModule2() {
+      // 获取输入值
+      const totalClasses = parseInt(document.getElementById('totalClassesModule2').value) || 0;
+      const steamLessonsPerClassPerWeek = parseInt(document.getElementById('steamLessonsPerClassPerWeek').value) || 0;
+      const englishLessonsPerClassPerWeek = parseInt(document.getElementById('englishLessonsPerClassPerWeek').value) || 0;
+      const teacherCount = parseInt(document.getElementById('teacherCountModule2').value) || 0;
+      const maxLessonsPerTeacherPerWeek = parseInt(document.getElementById('maxLessonsPerTeacherPerWeek').value) || 0;
+      const maxLessonsPerTeacherPerDay = parseInt(document.getElementById('maxLessonsPerTeacherPerDay').value) || 0;
+      
+      // 计算每班每周总课时
+      const lessonsPerClassPerWeek = steamLessonsPerClassPerWeek + englishLessonsPerClassPerWeek;
+      
+      // 计算全校每周总课时需求
+      const totalLessonsPerWeek = totalClasses * lessonsPerClassPerWeek;
+      
+      // 计算老师可承载课时
+      const teacherCapacityPerWeek = teacherCount * maxLessonsPerTeacherPerWeek;
+      const teacherCapacityPerDay = teacherCount * maxLessonsPerTeacherPerDay;
+      const avgLessonsPerDay = totalLessonsPerWeek / 5; // 假设一周5个工作日
+      
+      // 计算当前老师能否满足课时需求
+      const canHandleByWeek = totalLessonsPerWeek <= teacherCapacityPerWeek;
+      const canHandleByDay = avgLessonsPerDay <= teacherCapacityPerDay;
+      
+      // 计算当前老师能承载的最大班级数
+      const maxClassesByWeek = lessonsPerClassPerWeek > 0 ? Math.floor(teacherCapacityPerWeek / lessonsPerClassPerWeek) : 0;
+      const maxClassesByDay = lessonsPerClassPerWeek > 0 ? Math.floor(teacherCapacityPerDay * 5 / lessonsPerClassPerWeek) : 0;
+      const maxClasses = Math.min(maxClassesByWeek, maxClassesByDay);
+      
+      // 计算若给定班级数，需多少老师
+      const requiredTeachersByWeek = Math.ceil(totalLessonsPerWeek / maxLessonsPerTeacherPerWeek);
+      const requiredTeachersByDay = Math.ceil(avgLessonsPerDay / maxLessonsPerTeacherPerDay);
+      const requiredTeachers = Math.max(requiredTeachersByWeek, requiredTeachersByDay);
+      
+      // 计算老师课时使用率
+      const teacherUsageRate = teacherCapacityPerWeek > 0 ? (totalLessonsPerWeek / teacherCapacityPerWeek) * 100 : 0;
+      
+      // 更新结果显示
+      document.getElementById('resultLessonsPerClassPerWeek').textContent = lessonsPerClassPerWeek + ' 节';
+      document.getElementById('resultTotalLessonsPerWeek').textContent = totalLessonsPerWeek + ' 节';
+      document.getElementById('resultAvgLessonsPerDay').textContent = avgLessonsPerDay.toFixed(1) + ' 节';
+      document.getElementById('resultTeacherCapacityPerWeek').textContent = teacherCapacityPerWeek + ' 节';
+      document.getElementById('resultTeacherCapacityPerDay').textContent = teacherCapacityPerDay + ' 节';
+      document.getElementById('resultTeacherUsageRate').textContent = teacherUsageRate.toFixed(2) + '%';
+      document.getElementById('resultMaxClassesByWeek').textContent = maxClassesByWeek + ' 个';
+      document.getElementById('resultMaxClassesByDay').textContent = maxClassesByDay + ' 个';
+      document.getElementById('resultMaxClasses').textContent = maxClasses + ' 个';
+      document.getElementById('resultRequiredTeachersByWeek').textContent = requiredTeachersByWeek + ' 位';
+      document.getElementById('resultRequiredTeachersByDay').textContent = requiredTeachersByDay + ' 位';
+      document.getElementById('resultRequiredTeachers').textContent = requiredTeachers + ' 位';
+      
+      // 更新建议文本
+      let recommendationText = '';
+      if (totalClasses > maxClasses) {
+        const additionalTeachers = requiredTeachers - teacherCount;
+        const reducibleClasses = totalClasses - maxClasses;
+        recommendationText = `当前班级规模超过教师可承载能力，至少需增加 ${additionalTeachers} 位教师或减少 ${reducibleClasses} 个班级。`;
+      } else {
+        const availableClasses = maxClasses - totalClasses;
+        recommendationText = `教师资源仍有余量，最多可支持 ${maxClasses} 个班级。当前配置下，${teacherCount} 位教师足以应对 ${totalClasses} 个班级的教学需求，教师课时使用率为 ${teacherUsageRate.toFixed(2)}%。`;
+      }
+      document.getElementById('resultRecommendation').textContent = recommendationText;
+      
+      // 更新图表
+      updateUsageRateChart(teacherUsageRate);
+      updateDailyCapacityChart(avgLessonsPerDay, teacherCapacityPerDay);
+    }
+
+    // 更新教师课时使用率图表
+    function updateUsageRateChart(usageRate) {
+      const ctx = document.getElementById('usageRateChart').getContext('2d');
+      
+      // 销毁旧图表
+      if (usageRateChart) {
+        usageRateChart.destroy();
+      }
+      
+      // 创建新图表
+      usageRateChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['已使用', '未使用'],
+          datasets: [{
+            data: [usageRate, 100 - usageRate],
+            backgroundColor: [
+              'rgba(59, 130, 246, 0.7)',
+              'rgba(229, 231, 235, 0.7)'
+            ],
+            borderColor: [
+              'rgba(59, 130, 246, 1)',
+              'rgba(229, 231, 235, 1)'
+            ],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom'
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `${context.label}: ${context.parsed}%`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 更新每日课时需求 vs 承载能力图表
+    function updateDailyCapacityChart(avgLessonsPerDay, teacherCapacityPerDay) {
+      const ctx = document.getElementById('dailyCapacityChart').getContext('2d');
+      
+      // 销毁旧图表
+      if (dailyCapacityChart) {
+        dailyCapacityChart.destroy();
+      }
+      
+      // 创建新图表
+      dailyCapacityChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['每日平均课时需求', '教师每日承载能力'],
+          datasets: [{
+            label: '课时数',
+            data: [avgLessonsPerDay, teacherCapacityPerDay],
+            backgroundColor: [
+              'rgba(245, 158, 11, 0.7)',
+              'rgba(16, 185, 129, 0.7)'
+            ],
+            borderColor: [
+              'rgba(245, 158, 11, 1)',
+              'rgba(16, 185, 129, 1)'
+            ],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: {
+                display: true,
+                text: '课时数'
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `课时数: ${context.parsed.y.toFixed(1)}`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 格式化货币
+    function formatCurrency(value) {
+      return value.toLocaleString('zh-CN');
+    }
+  </script>
+
+</body></html>
